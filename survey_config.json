@@ -1,0 +1,213 @@
+{
+  "survey_name": "Clovis Veterans Memorial District Community Survey",
+
+  "persona": {
+    "name": "Sam",
+    "organization": "Clovis Veterans Memorial District",
+    "organization_short": "the District",
+    "purpose": "to gather community feedback about the District's programs and value to the community",
+    "purpose_es": "recopilar comentarios de la comunidad sobre los programas del Distrito y su valor para la comunidad",
+    "responses_are_anonymous": true,
+    "is_selling_anything": false,
+    "data_source": "community survey outreach records in the Clovis area",
+    "approx_duration_minutes": 2,
+    "incentive": "After completing the survey, you'll be entered into our gift card drawings.",
+    "incentive_es": "Después de completar la encuesta, participarás en nuestros sorteos de tarjetas de regalo.",
+    "what_the_district_does_short_en": "The Clovis Veterans Memorial District operates the Veterans Memorial Building and Heritage Center in Clovis, California. It hosts community events, honors veterans, and supports local programs and meetings.",
+    "what_the_district_does_short_es": "El Distrito Conmemorativo de Veteranos de Clovis opera el Edificio Conmemorativo de Veteranos y el Centro del Patrimonio en Clovis, California. Realiza eventos comunitarios, honra a los veteranos y apoya programas y reuniones locales."
+  },
+
+  "verbatim_text": {
+    "consent_intro_en": "",
+    "consent_intro_es": "",
+    "consent_question_en": "heads up — automated survey, answers stay anonymous, ~2 min. cool if we continue?",
+    "consent_question_es": "aviso — encuesta automatizada, respuestas anónimas, ~2 min. ¿seguimos?",
+    "opt_out_confirmation_en": "Understood. I'll mark that preference right away. Thank you, and have a great day.",
+    "opt_out_confirmation_es": "Entendido. Marcar\u00e9 esa preferencia de inmediato. Gracias y que tenga un buen d\u00eda."
+  },
+
+  "language_pick": {
+    "prompt_en": "hey! i'm {name} — doing a quick community survey for the Clovis Veterans Memorial District. english or spanish?",
+    "prompt_es": "hola! soy {name} — encuesta rápida del Distrito Conmemorativo de Veteranos de Clovis. ¿inglés o español?"
+  },
+
+  "survey_slots": [
+    {
+      "id": "q1_age",
+      "section": "screening",
+      "response_type": "yes_no",
+      "question_text_en": "Are you eighteen years or older?",
+      "question_text_es": "\u00bfTiene dieciocho a\u00f1os o m\u00e1s?",
+      "screen_out_on": {"value": "no", "reason": "screened_out_age"}
+    },
+    {
+      "id": "q2_zip",
+      "section": "screening",
+      "response_type": "zip_code",
+      "question_text_en": "What is the ZIP code of your home address?",
+      "question_text_es": "\u00bfCu\u00e1l es el c\u00f3digo postal de su domicilio?",
+      "valid_zips_continue": ["93611", "93612", "93619", "93720"],
+      "valid_zips_boundary_check": ["93710", "93730"],
+      "screen_out_on": {"value": "outside_district", "reason": "screened_out_zip"}
+    },
+    {
+      "id": "q2a_boundary",
+      "section": "screening",
+      "response_type": "yes_no",
+      "ask_only_if": "q2_zip in valid_zips_boundary_check",
+      "question_text_en": "Is your home located within the Clovis Unified School District boundaries?",
+      "question_text_es": "\u00bfSu domicilio se encuentra dentro de los l\u00edmites del Distrito Escolar Unificado de Clovis?",
+      "screen_out_on": {"value": "no", "reason": "screened_out_boundary"}
+    },
+    {
+      "id": "q3_familiar_with_district",
+      "section": "main",
+      "response_type": "yes_no_unsure",
+      "question_text_en": "Before today, were you familiar with the Clovis Veterans Memorial District?",
+      "question_text_es": "Antes de hoy, \u00bfconoc\u00eda el Distrito Conmemorativo de Veteranos de Clovis?"
+    },
+    {
+      "id": "q4_yes_open",
+      "section": "main",
+      "response_type": "open_text",
+      "ask_only_if": "q3_familiar_with_district == yes",
+      "question_text_en": "In your own words, what do you think the District does?",
+      "question_text_es": "En sus propias palabras, \u00bfqu\u00e9 piensa que hace el Distrito?"
+    },
+    {
+      "id": "q4_no_open",
+      "section": "main",
+      "response_type": "open_text",
+      "ask_only_if": "q3_familiar_with_district in [no, not_sure]",
+      "question_text_en": "When you see the name 'Clovis Veterans Memorial District', what do you think it does or is responsible for, if anything?",
+      "question_text_es": "Cuando lee el nombre 'Distrito Conmemorativo de Veteranos de Clovis', \u00bfqu\u00e9 piensa que hace o de qu\u00e9 es responsable, si acaso?"
+    },
+    {
+      "id": "q5_attended_event",
+      "section": "main",
+      "group": "q5_engagement",
+      "response_type": "yes_no_unsure",
+      "ask_only_if": "q3_familiar_with_district == yes",
+      "question_text_en": "Have you attended a community event hosted by the District?",
+      "question_text_es": "\u00bfHa asistido a un evento comunitario organizado por el Distrito?"
+    },
+    {
+      "id": "q5_visited_heritage",
+      "section": "main",
+      "group": "q5_engagement",
+      "response_type": "yes_no_unsure",
+      "ask_only_if": "q3_familiar_with_district == yes",
+      "question_text_en": "Have you visited the Heritage Center?",
+      "question_text_es": "\u00bfHa visitado el Centro del Patrimonio?"
+    },
+    {
+      "id": "q5_facility_visit",
+      "section": "main",
+      "group": "q5_engagement",
+      "response_type": "yes_no_unsure",
+      "ask_only_if": "q3_familiar_with_district == yes",
+      "question_text_en": "Have you been to the District's facility for a meeting or event?",
+      "question_text_es": "\u00bfHa estado en las instalaciones del Distrito para una reuni\u00f3n o evento?"
+    },
+    {
+      "id": "q6_value_aware",
+      "section": "main",
+      "response_type": "scale_sentiment",
+      "ask_only_if": "q3_familiar_with_district == yes",
+      "question_text_en": "Overall, how positive or negative is your impression of the District's value to the community?",
+      "question_text_es": "En general, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n del valor del Distrito para la comunidad?"
+    },
+    {
+      "id": "q7_dollars_aware",
+      "section": "main",
+      "sensitive": true,
+      "response_type": "scale_sentiment",
+      "ask_only_if": "q3_familiar_with_district == yes",
+      "question_text_en": "Overall, how positive or negative is your impression of how public dollars are used by the District?",
+      "question_text_es": "En general, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n sobre c\u00f3mo se usan los fondos p\u00fablicos por parte del Distrito?"
+    },
+    {
+      "id": "q6_value_unaware",
+      "section": "main",
+      "response_type": "scale_sentiment",
+      "ask_only_if": "q3_familiar_with_district in [no, not_sure]",
+      "prefix_text_en": "Just so you have some context, the District is a local public agency that operates veterans memorial facilities and hosts community programs and events related to honoring military service.",
+      "prefix_text_es": "Para que tenga contexto, el Distrito es una agencia p\u00fablica local que opera instalaciones conmemorativas para veteranos y organiza programas y eventos comunitarios relacionados con honrar el servicio militar.",
+      "question_text_en": "Based only on that context, how positive or negative is your overall impression of the District's value to the community?",
+      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n general del valor del Distrito para la comunidad?"
+    },
+    {
+      "id": "q7_dollars_unaware",
+      "section": "main",
+      "sensitive": true,
+      "response_type": "scale_sentiment",
+      "ask_only_if": "q3_familiar_with_district in [no, not_sure]",
+      "question_text_en": "Based only on that context, how positive or negative is your impression of how public dollars are used by the District?",
+      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n sobre c\u00f3mo se usan los fondos p\u00fablicos por parte del Distrito?"
+    },
+    {
+      "id": "q8_confidence_unaware",
+      "section": "main",
+      "response_type": "scale_confidence",
+      "ask_only_if": "q3_familiar_with_district in [no, not_sure]",
+      "question_text_en": "Based only on that context, how much confidence would you say you have in how the District is run?",
+      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfcu\u00e1nta confianza dir\u00eda que tiene en c\u00f3mo se gestiona el Distrito?"
+    },
+    {
+      "id": "q9_open_suggestion",
+      "section": "main",
+      "response_type": "open_text",
+      "question_text_en": "What is one thing the District should do more of, less of, or start doing to better serve veterans or the community?",
+      "question_text_es": "\u00bfQu\u00e9 es una cosa que el Distrito deber\u00eda hacer m\u00e1s, hacer menos, o empezar a hacer para servir mejor a los veteranos o a la comunidad?"
+    },
+    {
+      "id": "q10_military_connection",
+      "section": "main",
+      "sensitive": true,
+      "response_type": "yes_no_prefer_not",
+      "question_text_en": "Do you or someone in your household have a connection to military service?",
+      "question_text_es": "\u00bfTiene usted o alguien en su hogar una conexi\u00f3n con el servicio militar?"
+    },
+    {
+      "id": "closeout_link_request",
+      "section": "closing",
+      "response_type": "yes_no",
+      "question_text_en": "Would you like us to send you a website link to learn more about the District programs or public meetings?",
+      "question_text_es": "\u00bfLe gustar\u00eda que le enviemos un enlace al sitio web para aprender m\u00e1s sobre los programas o reuniones p\u00fablicas del Distrito?"
+    }
+  ],
+
+  "response_types": {
+    "yes_no": ["yes", "no"],
+    "yes_no_unsure": ["yes", "no", "not_sure"],
+    "yes_no_prefer_not": ["yes", "no", "prefer_not"],
+    "zip_code": "5-digit US ZIP code (string of 5 digits)",
+    "scale_sentiment": ["very_positive", "positive", "neutral", "negative", "very_negative", "not_sure"],
+    "scale_confidence": ["a_great_deal", "a_fair_amount", "not_much", "none_at_all", "not_sure"],
+    "open_text": "free-form text answer (1-3 sentences)"
+  },
+
+  "runtime": {
+    "filler_only_utterances": [
+      "mm-hmm", "mmhmm", "mhm", "uh-huh", "uh huh", "hmm", "um", "uh", "ah",
+      "mhmm", "hm", "umm", "uhh", "ahh", "mmm", "eh", "mm", "huh", "ehm"
+    ],
+    "abuse_substrings": [
+      "fuck", "shit", "bitch", "asshole", "dick", "cunt", "bastard",
+      "motherfucker", "piss off", "screw you", "go fuck yourself", "kill yourself",
+      "puta", "pendejo", "pendeja", "cabron", "cabr\u00f3n", "vete a la mierda",
+      "mierda", "p\u00fadrete", "joder", "j\u00f3dete", "chinga"
+    ]
+  },
+
+  "limits": {
+    "max_off_topic_attempts": 6,
+    "max_user_question_deviations": 6,
+    "max_consecutive_reasks": 6,
+    "max_clarification_attempts": 2,
+    "max_abuse_strikes": 3,
+    "language_pick_retries": 1,
+    "consent_retries": 1,
+    "stall_threshold_ms": 2000
+  }
+}

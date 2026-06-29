@@ -1,0 +1,44 @@
+# Credentials - DO NOT COMMIT
+credentials.json
+google-credentials.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environment
+.venv/
+.venv-wsl/
+.venv*/
+venv/
+env/
+ENV/
+myenv/
+
+# Environment variables
+.env
+.env.local
+
+# IDE / OS
+.vscode/
+.idea/
+.agents/
+.codex/
+.pytest_cache/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local artefacts
+outputs/
+logs/
+*.log
+.tmp-*
+
+# FFmpeg / build junk
+ffcache*
+*.exe

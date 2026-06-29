@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Survey Chat</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a1f26;
+      --line: #2d3640;
+      --text: #e8ecf1;
+      --muted: #8b95a5;
+      --user: #2b5278;
+      --bot: #252b33;
+      --accent: #5d9cec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 14px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    header .meta { color: var(--muted); font-size: 12px; }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .bubble {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.bot {
+      align-self: flex-start;
+      background: var(--bot);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--user);
+      border-bottom-right-radius: 4px;
+    }
+    .bubble.system {
+      align-self: center;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 4px;
+    }
+    .bubble .who {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    footer {
+      padding: 12px 16px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      display: flex;
+      gap: 10px;
+    }
+    #input {
+      flex: 1;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px 16px;
+      font-size: 15px;
+      outline: none;
+    }
+    #input:focus { border-color: var(--accent); }
+    #input:disabled { opacity: 0.5; }
+    button {
+      border: none;
+      border-radius: 22px;
+      background: var(--accent);
+      color: #fff;
+      padding: 0 20px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Community Survey Chat</h1>
+      <div class="meta" id="status">Connecting…</div>
+    </div>
+    <button type="button" class="secondary" id="newBtn" disabled>New chat</button>
+  </header>
+  <div id="messages"></div>
+  <footer>
+    <input id="input" type="text" placeholder="Type a message…" disabled autocomplete="off" />
+    <button type="button" id="sendBtn" disabled>Send</button>
+  </footer>
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
+    const newBtn = document.getElementById("newBtn");
+    const statusEl = document.getElementById("status");
+
+    let sessionId = null;
+    let turn = 0;
+    let busy = false;
+    let completed = false;
+  const assistantLabel = "Sam";
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+      );
+    }
+
+    function addBubble(role, text, who) {
+      const div = document.createElement("div");
+      div.className = `bubble ${role}`;
+      div.innerHTML = who
+        ? `<div class="who">${esc(who)}</div>${esc(text)}`
+        : esc(text);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function setBusy(on) {
+      busy = on;
+      inputEl.disabled = on || completed || !sessionId;
+      sendBtn.disabled = on || completed || !sessionId;
+    }
+
+    async function api(path, body) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+      });
+      if (!res.ok) {
+        const t = await res.text();
+        throw new Error(`HTTP ${res.status}: ${t.slice(0, 300)}`);
+      }
+      return res.json();
+    }
+
+    async function startSession() {
+      messagesEl.innerHTML = "";
+      sessionId = null;
+      turn = 0;
+      completed = false;
+      setBusy(true);
+      statusEl.textContent = "Starting session…";
+      newBtn.disabled = true;
+
+      try {
+        const health = await fetch("/health").then((r) => r.json());
+        statusEl.textContent = `Connected · worker ${health.worker_id || "?"}`;
+
+        const created = await api("/api/chat/sessions", {});
+        sessionId = created.session_id;
+        addBubble("bot", created.message || "(no opener)", assistantLabel);
+        statusEl.textContent = `Session ${sessionId.slice(0, 12)}…`;
+        newBtn.disabled = false;
+        inputEl.disabled = false;
+        sendBtn.disabled = false;
+        inputEl.focus();
+      } catch (err) {
+        statusEl.textContent = "Cannot reach server — is python app.py running?";
+        addBubble("system", String(err.message || err));
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text || !sessionId || busy || completed) return;
+      inputEl.value = "";
+      addBubble("user", text, "You");
+      setBusy(true);
+      turn += 1;
+
+      try {
+        const reply = await api(`/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`, {
+          message: text,
+          message_id: `w${turn}-${Date.now()}`,
+        });
+        if (reply.message) {
+          addBubble("bot", reply.message, assistantLabel);
+        }
+        if (reply.completed) {
+          completed = true;
+          statusEl.textContent = `Survey ended · ${reply.status || "completed"}`;
+          addBubble("system", "Survey ended.");
+          inputEl.disabled = true;
+          sendBtn.disabled = true;
+        }
+      } catch (err) {
+        addBubble("system", String(err.message || err));
+      } finally {
+        setBusy(false);
+        if (!completed) inputEl.focus();
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    newBtn.addEventListener("click", startSession);
+
+    startSession();
+  </script>
+</body>
+</html>
