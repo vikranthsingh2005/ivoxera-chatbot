@@ -12,6 +12,8 @@
     "data_source": "community survey outreach records in the Clovis area",
     "approx_duration_minutes": 2,
     "incentive": "After completing the survey, you'll be entered into our gift card drawings.",
+    "military_connection_scope_en": "For this survey, a military service connection means service in the U.S. Armed Forces only.",
+    "military_connection_scope_es": "Para esta encuesta, una conexión con el servicio militar significa únicamente el servicio en las Fuerzas Armadas de los Estados Unidos.",
     "incentive_es": "Después de completar la encuesta, participarás en nuestros sorteos de tarjetas de regalo.",
     "what_the_district_does_short_en": "The Clovis Veterans Memorial District operates the Veterans Memorial Building and Heritage Center in Clovis, California. It hosts community events, honors veterans, and supports local programs and meetings.",
     "what_the_district_does_short_es": "El Distrito Conmemorativo de Veteranos de Clovis opera el Edificio Conmemorativo de Veteranos y el Centro del Patrimonio en Clovis, California. Realiza eventos comunitarios, honra a los veteranos y apoya programas y reuniones locales."
@@ -20,15 +22,15 @@
   "verbatim_text": {
     "consent_intro_en": "",
     "consent_intro_es": "",
-    "consent_question_en": "heads up — automated survey, answers stay anonymous, ~2 min. cool if we continue?",
-    "consent_question_es": "aviso — encuesta automatizada, respuestas anónimas, ~2 min. ¿seguimos?",
+    "consent_question_en": "Heads up, your answers stay anonymous and this only takes about two minutes. Are you okay continuing?",
+    "consent_question_es": "Aviso: tus respuestas son anónimas y esto solo toma unos dos minutos. ¿Está bien si continuamos?",
     "opt_out_confirmation_en": "Understood. I'll mark that preference right away. Thank you, and have a great day.",
     "opt_out_confirmation_es": "Entendido. Marcar\u00e9 esa preferencia de inmediato. Gracias y que tenga un buen d\u00eda."
   },
 
   "language_pick": {
-    "prompt_en": "hey! i'm {name} — doing a quick community survey for the Clovis Veterans Memorial District. english or spanish?",
-    "prompt_es": "hola! soy {name} — encuesta rápida del Distrito Conmemorativo de Veteranos de Clovis. ¿inglés o español?"
+    "prompt_en": "hey! i'm {name}, doing a quick community survey for the Clovis Veterans Memorial District. english or spanish?",
+    "prompt_es": "hola! soy {name}, encuesta rápida del Distrito Conmemorativo de Veteranos de Clovis. ¿inglés o español?"
   },
 
   "survey_slots": [
@@ -36,16 +38,16 @@
       "id": "q1_age",
       "section": "screening",
       "response_type": "yes_no",
-      "question_text_en": "Are you eighteen years or older?",
-      "question_text_es": "\u00bfTiene dieciocho a\u00f1os o m\u00e1s?",
+      "question_text_en": "To ensure we collect information only from adults, are you 18 years or older, yes or no?",
+      "question_text_es": "Para asegurarnos de recopilar informaci\u00f3n \u00fanicamente de adultos, \u00bftiene 18 a\u00f1os o m\u00e1s: s\u00ed o no?",
       "screen_out_on": {"value": "no", "reason": "screened_out_age"}
     },
     {
       "id": "q2_zip",
       "section": "screening",
       "response_type": "zip_code",
-      "question_text_en": "What is the ZIP code of your home address?",
-      "question_text_es": "\u00bfCu\u00e1l es el c\u00f3digo postal de su domicilio?",
+      "question_text_en": "To ensure responses are from the Clovis Veterans Memorial District service area, what is the five-digit ZIP code of your home address?",
+      "question_text_es": "Para asegurarnos de que las respuestas provengan del \u00e1rea de servicio del Distrito Conmemorativo de Veteranos de Clovis, \u00bfcu\u00e1l es el c\u00f3digo postal de cinco d\u00edgitos de su domicilio?",
       "valid_zips_continue": ["93611", "93612", "93619", "93720"],
       "valid_zips_boundary_check": ["93710", "93730"],
       "screen_out_on": {"value": "outside_district", "reason": "screened_out_zip"}
@@ -55,16 +57,16 @@
       "section": "screening",
       "response_type": "yes_no",
       "ask_only_if": "q2_zip in valid_zips_boundary_check",
-      "question_text_en": "Is your home located within the Clovis Unified School District boundaries?",
-      "question_text_es": "\u00bfSu domicilio se encuentra dentro de los l\u00edmites del Distrito Escolar Unificado de Clovis?",
+      "question_text_en": "Is your home located within the Clovis Unified School District boundaries, yes or no?",
+      "question_text_es": "\u00bfSu domicilio se encuentra dentro de los l\u00edmites del Distrito Escolar Unificado de Clovis: s\u00ed o no?",
       "screen_out_on": {"value": "no", "reason": "screened_out_boundary"}
     },
     {
       "id": "q3_familiar_with_district",
       "section": "main",
       "response_type": "yes_no_unsure",
-      "question_text_en": "Before today, were you familiar with the Clovis Veterans Memorial District?",
-      "question_text_es": "Antes de hoy, \u00bfconoc\u00eda el Distrito Conmemorativo de Veteranos de Clovis?"
+      "question_text_en": "Before today, were you familiar with the Clovis Veterans Memorial District, yes, no, or not sure?",
+      "question_text_es": "Antes de hoy, \u00bfconoc\u00eda el Distrito Conmemorativo de Veteranos de Clovis: s\u00ed, no o no est\u00e1 seguro?"
     },
     {
       "id": "q4_yes_open",
@@ -88,8 +90,8 @@
       "group": "q5_engagement",
       "response_type": "yes_no_unsure",
       "ask_only_if": "q3_familiar_with_district == yes",
-      "question_text_en": "Have you attended a community event hosted by the District?",
-      "question_text_es": "\u00bfHa asistido a un evento comunitario organizado por el Distrito?"
+      "question_text_en": "Have you attended a community event hosted by the District, yes, no, or not sure?",
+      "question_text_es": "\u00bfHa asistido a un evento comunitario organizado por el Distrito: s\u00ed, no o no est\u00e1 seguro?"
     },
     {
       "id": "q5_visited_heritage",
@@ -97,8 +99,8 @@
       "group": "q5_engagement",
       "response_type": "yes_no_unsure",
       "ask_only_if": "q3_familiar_with_district == yes",
-      "question_text_en": "Have you visited the Heritage Center?",
-      "question_text_es": "\u00bfHa visitado el Centro del Patrimonio?"
+      "question_text_en": "Have you visited the Heritage Center, yes, no, or not sure?",
+      "question_text_es": "\u00bfHa visitado el Centro del Patrimonio: s\u00ed, no o no est\u00e1 seguro?"
     },
     {
       "id": "q5_facility_visit",
@@ -106,16 +108,16 @@
       "group": "q5_engagement",
       "response_type": "yes_no_unsure",
       "ask_only_if": "q3_familiar_with_district == yes",
-      "question_text_en": "Have you been to the District's facility for a meeting or event?",
-      "question_text_es": "\u00bfHa estado en las instalaciones del Distrito para una reuni\u00f3n o evento?"
+      "question_text_en": "Have you been to the District's facility for a meeting or event, yes, no, or not sure?",
+      "question_text_es": "\u00bfHa estado en las instalaciones del Distrito para una reuni\u00f3n o evento: s\u00ed, no o no est\u00e1 seguro?"
     },
     {
       "id": "q6_value_aware",
       "section": "main",
       "response_type": "scale_sentiment",
       "ask_only_if": "q3_familiar_with_district == yes",
-      "question_text_en": "Overall, how positive or negative is your impression of the District's value to the community?",
-      "question_text_es": "En general, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n del valor del Distrito para la comunidad?"
+      "question_text_en": "Overall, how would you rate your impression of the District's value to the community: very positive, somewhat positive, neutral, somewhat negative, very negative, or not sure?",
+      "question_text_es": "En general, \u00bfc\u00f3mo calificar\u00eda su impresi\u00f3n del valor del Distrito para la comunidad: muy positiva, algo positiva, neutral, algo negativa, muy negativa o no est\u00e1 seguro?"
     },
     {
       "id": "q7_dollars_aware",
@@ -123,8 +125,8 @@
       "sensitive": true,
       "response_type": "scale_sentiment",
       "ask_only_if": "q3_familiar_with_district == yes",
-      "question_text_en": "Overall, how positive or negative is your impression of how public dollars are used by the District?",
-      "question_text_es": "En general, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n sobre c\u00f3mo se usan los fondos p\u00fablicos por parte del Distrito?"
+      "question_text_en": "Overall, how would you rate your impression of how public dollars are used by the District: very positive, somewhat positive, neutral, somewhat negative, very negative, or not sure?",
+      "question_text_es": "En general, \u00bfc\u00f3mo calificar\u00eda su impresi\u00f3n sobre c\u00f3mo usa el Distrito los fondos p\u00fablicos: muy positiva, algo positiva, neutral, algo negativa, muy negativa o no est\u00e1 seguro?"
     },
     {
       "id": "q6_value_unaware",
@@ -133,8 +135,8 @@
       "ask_only_if": "q3_familiar_with_district in [no, not_sure]",
       "prefix_text_en": "Just so you have some context, the District is a local public agency that operates veterans memorial facilities and hosts community programs and events related to honoring military service.",
       "prefix_text_es": "Para que tenga contexto, el Distrito es una agencia p\u00fablica local que opera instalaciones conmemorativas para veteranos y organiza programas y eventos comunitarios relacionados con honrar el servicio militar.",
-      "question_text_en": "Based only on that context, how positive or negative is your overall impression of the District's value to the community?",
-      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n general del valor del Distrito para la comunidad?"
+      "question_text_en": "Based only on that context, how would you rate your overall impression of the District's value to the community: very positive, somewhat positive, neutral, somewhat negative, very negative, or not sure?",
+      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfc\u00f3mo calificar\u00eda su impresi\u00f3n general del valor del Distrito para la comunidad: muy positiva, algo positiva, neutral, algo negativa, muy negativa o no est\u00e1 seguro?"
     },
     {
       "id": "q7_dollars_unaware",
@@ -142,16 +144,16 @@
       "sensitive": true,
       "response_type": "scale_sentiment",
       "ask_only_if": "q3_familiar_with_district in [no, not_sure]",
-      "question_text_en": "Based only on that context, how positive or negative is your impression of how public dollars are used by the District?",
-      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfqu\u00e9 tan positiva o negativa es su impresi\u00f3n sobre c\u00f3mo se usan los fondos p\u00fablicos por parte del Distrito?"
+      "question_text_en": "Based only on that context, how would you rate your impression of how public dollars are used by the District: very positive, somewhat positive, neutral, somewhat negative, very negative, or not sure?",
+      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfc\u00f3mo calificar\u00eda su impresi\u00f3n sobre c\u00f3mo usa el Distrito los fondos p\u00fablicos: muy positiva, algo positiva, neutral, algo negativa, muy negativa o no est\u00e1 seguro?"
     },
     {
       "id": "q8_confidence_unaware",
       "section": "main",
       "response_type": "scale_confidence",
       "ask_only_if": "q3_familiar_with_district in [no, not_sure]",
-      "question_text_en": "Based only on that context, how much confidence would you say you have in how the District is run?",
-      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfcu\u00e1nta confianza dir\u00eda que tiene en c\u00f3mo se gestiona el Distrito?"
+      "question_text_en": "Based only on that context, how much confidence would you say you have in how the District is run: a great deal, a fair amount, not much, none at all, or not sure?",
+      "question_text_es": "Bas\u00e1ndose solo en ese contexto, \u00bfcu\u00e1nta confianza dir\u00eda que tiene en c\u00f3mo se gestiona el Distrito: mucha, bastante, poca, ninguna o no est\u00e1 seguro?"
     },
     {
       "id": "q9_open_suggestion",
@@ -165,22 +167,22 @@
       "section": "main",
       "sensitive": true,
       "response_type": "yes_no_prefer_not",
-      "question_text_en": "Do you or someone in your household have a connection to military service?",
-      "question_text_es": "\u00bfTiene usted o alguien en su hogar una conexi\u00f3n con el servicio militar?"
+      "question_text_en": "Do you or someone in your household have a connection to military service, yes, no, not sure, or prefer not to answer?",
+      "question_text_es": "\u00bfTiene usted o alguien en su hogar una conexi\u00f3n con el servicio militar: s\u00ed, no, no est\u00e1 seguro o prefiere no responder?"
     },
     {
       "id": "closeout_link_request",
       "section": "closing",
       "response_type": "yes_no",
-      "question_text_en": "Would you like us to send you a website link to learn more about the District programs or public meetings?",
-      "question_text_es": "\u00bfLe gustar\u00eda que le enviemos un enlace al sitio web para aprender m\u00e1s sobre los programas o reuniones p\u00fablicas del Distrito?"
+      "question_text_en": "Last thing, want me to send you a link with more info about the District's programs and public meetings? Yes or no.",
+      "question_text_es": "\u00daltima cosa, \u00bfquieres que te env\u00ede un enlace con m\u00e1s informaci\u00f3n sobre los programas y reuniones p\u00fablicas del Distrito? S\u00ed o no."
     }
   ],
 
   "response_types": {
     "yes_no": ["yes", "no"],
     "yes_no_unsure": ["yes", "no", "not_sure"],
-    "yes_no_prefer_not": ["yes", "no", "prefer_not"],
+    "yes_no_prefer_not": ["yes", "no", "not_sure", "prefer_not"],
     "zip_code": "5-digit US ZIP code (string of 5 digits)",
     "scale_sentiment": ["very_positive", "positive", "neutral", "negative", "very_negative", "not_sure"],
     "scale_confidence": ["a_great_deal", "a_fair_amount", "not_much", "none_at_all", "not_sure"],
@@ -204,10 +206,13 @@
     "max_off_topic_attempts": 6,
     "max_user_question_deviations": 6,
     "max_consecutive_reasks": 6,
+    "max_open_text_reasks": 2,
     "max_clarification_attempts": 2,
     "max_abuse_strikes": 3,
     "language_pick_retries": 1,
     "consent_retries": 1,
-    "stall_threshold_ms": 2000
+    "stall_threshold_ms": 2000,
+    "dead_air_seconds": 75,
+    "dead_air_retries": 2
   }
 }

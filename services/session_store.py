@@ -1,16 +1,20 @@
-"""In-memory chat session store with transcript/log upload hooks."""
+"""Chat session store: live sessions in memory, completed sessions persisted
+to SQLite (summary + full transcript) so they survive restarts."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import os
+import sqlite3
+import threading
 import time
 from collections import deque
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from config import DASHBOARD_SESSION_LIMIT
+from config import DASHBOARD_SESSION_LIMIT, SESSION_DB_FILE
 from services import aws_observability as aws
 
 logger = logging.getLogger("survey.session")
@@ -20,6 +24,118 @@ PACIFIC = ZoneInfo("America/Los_Angeles")
 sessions: dict[str, dict] = {}
 active_chats: dict[str, object] = {}
 completed_chats: deque[dict] = deque(maxlen=max(1, DASHBOARD_SESSION_LIMIT))
+
+# ---------------------------------------------------------------------------
+# SQLite persistence for completed sessions. Writes happen once per session
+# end, so a short-lived synchronous connection per operation is fine.
+# ---------------------------------------------------------------------------
+_DB_LOCK = threading.Lock()
+
+
+def _db_connect() -> sqlite3.Connection | None:
+    if not SESSION_DB_FILE:
+        return None
+    os.makedirs(os.path.dirname(SESSION_DB_FILE), exist_ok=True)
+    conn = sqlite3.connect(SESSION_DB_FILE, timeout=5.0)
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS completed_sessions (
+            session_id TEXT PRIMARY KEY,
+            participant_name TEXT,
+            status TEXT,
+            ended_at TEXT,
+            duration_s INTEGER,
+            language TEXT,
+            summary_json TEXT NOT NULL,
+            transcript_json TEXT NOT NULL,
+            logs_txt TEXT
+        )"""
+    )
+    return conn
+
+
+def _db_save_completed(summary: dict, transcript: dict, logs_txt: str) -> None:
+    try:
+        with _DB_LOCK:
+            conn = _db_connect()
+            if conn is None:
+                return
+            try:
+                conn.execute(
+                    "INSERT OR REPLACE INTO completed_sessions "
+                    "(session_id, participant_name, status, ended_at, duration_s, "
+                    " language, summary_json, transcript_json, logs_txt) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        summary.get("session_id"),
+                        summary.get("participant_name"),
+                        summary.get("status"),
+                        summary.get("ended_at"),
+                        int(summary.get("duration_s") or 0),
+                        summary.get("language"),
+                        json.dumps(summary, ensure_ascii=False, default=str),
+                        json.dumps(transcript, ensure_ascii=False, default=str),
+                        logs_txt,
+                    ),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+    except Exception as exc:  # noqa: BLE001 - persistence must never break a chat
+        logger.warning("[session] failed to persist completed session: %s", exc)
+
+
+def _db_load_recent(limit: int) -> list[dict]:
+    try:
+        with _DB_LOCK:
+            conn = _db_connect()
+            if conn is None:
+                return []
+            try:
+                rows = conn.execute(
+                    "SELECT summary_json FROM completed_sessions "
+                    "ORDER BY ended_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+            finally:
+                conn.close()
+        return [json.loads(row[0]) for row in rows]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[session] failed to load persisted sessions: %s", exc)
+        return []
+
+
+def get_transcript(session_id: str) -> dict | None:
+    """Full persisted transcript for a completed session, or None."""
+    try:
+        with _DB_LOCK:
+            conn = _db_connect()
+            if conn is None:
+                return None
+            try:
+                row = conn.execute(
+                    "SELECT transcript_json FROM completed_sessions WHERE session_id = ?",
+                    (session_id,),
+                ).fetchone()
+            finally:
+                conn.close()
+        return json.loads(row[0]) if row else None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[session] failed to read transcript %s: %s", session_id, exc)
+        return None
+
+
+def _restore_completed_from_db() -> None:
+    for summary in reversed(_db_load_recent(max(1, DASHBOARD_SESSION_LIMIT))):
+        completed_chats.appendleft(summary)
+    if completed_chats:
+        logger.info(
+            "[session] restored %s completed session(s) from %s",
+            len(completed_chats),
+            SESSION_DB_FILE,
+        )
+
+
+_restore_completed_from_db()
 
 _FINALIZED_RETENTION = 5000
 _finalized_session_ids: deque[str] = deque()
@@ -264,6 +380,9 @@ def _summarise(session_id: str, sess: dict, end_time: datetime, status: str, err
         "ended_at": end_time.isoformat(),
         "duration_s": duration_s,
         "slots_filled": sess.get("slots", {}),
+        # Full turn history so the dashboard can show the transcript for
+        # completed chats (the detail pane reads recent_turns).
+        "recent_turns": list(sess.get("history") or []),
     }
 
 
@@ -282,6 +401,8 @@ def finish_session(session_id: str, status: str = "completed", error: str | None
     transcript = _build_transcript(session_id, sess, status, end_time, error_msg)
     logs_txt = _build_logs_txt(session_id, sess, status, error_msg)
     participant_name = sess.get("participant_name") or session_id
+
+    _db_save_completed(summary, transcript, logs_txt)
 
     aws.record_event(f"ChatEnded_{status}")
     duration = summary.get("duration_s") or 0

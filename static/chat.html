@@ -57,6 +57,32 @@
       background: var(--bot);
       border-bottom-left-radius: 4px;
     }
+    .bubble.typing {
+      min-width: 58px;
+      padding-bottom: 12px;
+    }
+    .typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 12px;
+    }
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: typing-bounce 1.2s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes typing-bounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .typing-dots span { animation: none; opacity: 0.75; }
+    }
     .bubble.user {
       align-self: flex-end;
       background: var(--user);
@@ -138,6 +164,13 @@
     let turn = 0;
     let busy = false;
     let completed = false;
+    let typingBubble = null;
+    let tickTimer = null;
+    let ticking = false;
+    // How often we ask the server whether the assistant should nudge an idle
+    // participant. The server owns the actual idle threshold; this is just the
+    // poll cadence.
+    const TICK_MS = 10000;
   const assistantLabel = "Sam";
 
     function esc(s) {
@@ -154,6 +187,24 @@
         : esc(text);
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function hideTyping() {
+      if (typingBubble) typingBubble.remove();
+      typingBubble = null;
+    }
+
+    function showTyping() {
+      hideTyping();
+      const div = document.createElement("div");
+      div.className = "bubble bot typing";
+      div.setAttribute("role", "status");
+      div.setAttribute("aria-label", `${assistantLabel} is typing`);
+      div.innerHTML = `<div class="who">${esc(assistantLabel)}</div>`
+        + '<div class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></div>';
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      typingBubble = div;
     }
 
     function setBusy(on) {
@@ -181,6 +232,7 @@
       turn = 0;
       completed = false;
       setBusy(true);
+      stopTicking();
       statusEl.textContent = "Starting session…";
       newBtn.disabled = true;
 
@@ -196,6 +248,7 @@
         inputEl.disabled = false;
         sendBtn.disabled = false;
         inputEl.focus();
+        startTicking();
       } catch (err) {
         statusEl.textContent = "Cannot reach server — is python app.py running?";
         addBubble("system", String(err.message || err));
@@ -210,6 +263,7 @@
       inputEl.value = "";
       addBubble("user", text, "You");
       setBusy(true);
+      showTyping();
       turn += 1;
 
       try {
@@ -217,21 +271,62 @@
           message: text,
           message_id: `w${turn}-${Date.now()}`,
         });
+        hideTyping();
         if (reply.message) {
           addBubble("bot", reply.message, assistantLabel);
         }
         if (reply.completed) {
           completed = true;
+          stopTicking();
           statusEl.textContent = `Survey ended · ${reply.status || "completed"}`;
           addBubble("system", "Survey ended.");
           inputEl.disabled = true;
           sendBtn.disabled = true;
         }
       } catch (err) {
+        hideTyping();
         addBubble("system", String(err.message || err));
       } finally {
+        hideTyping();
         setBusy(false);
         if (!completed) inputEl.focus();
+      }
+    }
+
+    function stopTicking() {
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = null;
+    }
+
+    function startTicking() {
+      stopTicking();
+      tickTimer = setInterval(pollTick, TICK_MS);
+    }
+
+    async function pollTick() {
+      // Skip while a real turn is in flight, once the survey is over, or while
+      // the participant is actively composing a message.
+      if (!sessionId || busy || completed || ticking) return;
+      if (inputEl.value.trim()) return;
+      ticking = true;
+      try {
+        const reply = await api(`/api/chat/sessions/${encodeURIComponent(sessionId)}/tick`, {});
+        if (reply.message) {
+          addBubble("bot", reply.message, assistantLabel);
+        }
+        if (reply.completed) {
+          completed = true;
+          stopTicking();
+          statusEl.textContent = `Survey ended · ${reply.status || "completed"}`;
+          addBubble("system", "Survey ended.");
+          inputEl.disabled = true;
+          sendBtn.disabled = true;
+        }
+      } catch (err) {
+        // A failed poll is non-fatal; keep the session usable and try again
+        // on the next tick.
+      } finally {
+        ticking = false;
       }
     }
 

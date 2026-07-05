@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from services import session_store
-from services.survey_agent import SurveyAgent
+from services.survey_agent import SurveyAgent, sanitize_participant_text
 
 
 @dataclass
@@ -97,6 +97,36 @@ class ChatSessionManager:
                 session.message_cache[message_id] = dict(result)
             return result
 
+    async def tick(self, session_id: str) -> dict[str, Any]:
+        """Drive the agent's silence watchdog. The UI calls this on an
+        inactivity timer while it waits for the participant. Returns the normal
+        response payload; ``message`` is empty when nothing has fired yet (the
+        participant simply hasn't been idle long enough)."""
+        session = self._sessions.get(session_id)
+        if session is None:
+            raise KeyError(session_id)
+        if session.completed:
+            return self._response(session, "", status=session.status)
+
+        async with session.lock:
+            status = session.agent.runtime_status()
+            if not status:
+                session.updated_at = time.time()
+                return self._response(session, "", status=session.status)
+
+            say = sanitize_participant_text(str(status.get("say") or ""))
+            if say:
+                session.agent.state.append_assistant(say)
+                session_store.log_turn(session_id, "assistant", say, intent="dead_air")
+            if status.get("terminate") and not session.completed:
+                new_status = status.get("status") or "dead_air_ended"
+                await session.agent.force_end(new_status)
+                session.completed = True
+                session.status = new_status
+                session_store.unregister_active(session_id)
+            session.updated_at = time.time()
+            return self._response(session, say, status=session.status)
+
     def get_session(self, session_id: str) -> dict[str, Any]:
         session = self._sessions.get(session_id)
         if session is None:
@@ -122,6 +152,7 @@ class ChatSessionManager:
                 text = str(clause[0] or "").strip()
             else:
                 text = str(clause or "").strip()
+            text = sanitize_participant_text(text)
             if text:
                 clauses.append(text)
         return "\n\n".join(clauses).strip()

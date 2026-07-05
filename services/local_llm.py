@@ -37,6 +37,9 @@ import httpx
 from config import (
     LLM_API_KEY,
     LLM_BASE_URL,
+    LLM_FALLBACK_API_KEY,
+    LLM_FALLBACK_BASE_URL,
+    LLM_FALLBACK_MODEL,
     LLM_MODEL,
     LLM_TIMEOUT_SECONDS,
 )
@@ -86,8 +89,26 @@ class LocalLLM:
         self.base_url = (LLM_BASE_URL or "").rstrip("/")
         self.api_key = LLM_API_KEY
         self.model = LLM_MODEL
+        self.fallback_base_url = (LLM_FALLBACK_BASE_URL or "").rstrip("/")
+        self.fallback_api_key = LLM_FALLBACK_API_KEY
+        self.fallback_model = LLM_FALLBACK_MODEL
         self.timeout = LLM_TIMEOUT_SECONDS
         self.last_latency_ms: float = 0.0
+
+    def _endpoints(self) -> list[tuple[str, str, str]]:
+        """(base_url, api_key, model) for the primary endpoint plus the
+        optional fallback. The fallback is only attempted when the primary is
+        unreachable before producing any output."""
+        eps = [(self.base_url, self.api_key, self.model)]
+        if self.fallback_base_url:
+            eps.append(
+                (
+                    self.fallback_base_url,
+                    self.fallback_api_key,
+                    self.fallback_model or self.model,
+                )
+            )
+        return eps
 
     # ------------------------------------------------------------------ stream
     async def chat(
@@ -115,73 +136,100 @@ class LocalLLM:
             yield ("error", "LLM_BASE_URL not configured")
             return
 
-        url = self.base_url + "/chat/completions"
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-            "stream": True,
-        }
-        if top_p is not None:
-            payload["top_p"] = top_p
-        if presence_penalty is not None:
-            payload["presence_penalty"] = presence_penalty
-        if frequency_penalty is not None:
-            payload["frequency_penalty"] = frequency_penalty
-        if repetition_penalty is not None:
-            payload["repetition_penalty"] = repetition_penalty
-        if tools:
-            payload["tools"] = tools
-            payload["tool_choice"] = tool_choice or "auto"
-
+        endpoints = self._endpoints()
         t0 = time.monotonic()
         tool_call_acc: dict[str, Any] = {}
-        try:
-            client = await _get_shared_client(self.timeout)
-            async with client.stream("POST", url, headers=headers, json=payload) as resp:
-                if resp.status_code >= 400:
-                    body = await resp.aread()
-                    yield ("error", f"HTTP {resp.status_code}: {body[:300].decode('utf-8', 'replace')}")
-                    return
-                async for raw_line in resp.aiter_lines():
-                    line = raw_line.strip()
-                    if not line or not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        evt = json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-                    choices = evt.get("choices") or []
-                    if not choices:
-                        continue
-                    delta = choices[0].get("delta") or {}
-                    content = delta.get("content")
-                    if content:
-                        yield ("token", content)
-                    for tc in (delta.get("tool_calls") or []):
-                        idx = tc.get("index", 0)
-                        slot = tool_call_acc.setdefault(idx, {"name": "", "arguments": ""})
-                        fn = tc.get("function") or {}
-                        if fn.get("name"):
-                            slot["name"] = fn["name"]
-                        if fn.get("arguments"):
-                            slot["arguments"] += fn["arguments"]
-        except httpx.TimeoutException:
-            self.last_latency_ms = (time.monotonic() - t0) * 1000.0
-            yield ("error", f"timeout after {self.timeout:.1f}s")
+        last_error: str = ""
+
+        for attempt, (base_url, api_key, model) in enumerate(endpoints):
+            url = base_url + "/chat/completions"
+            headers = {"Content-Type": "application/json"}
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
+            payload: dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+                "stream": True,
+            }
+            if top_p is not None:
+                payload["top_p"] = top_p
+            if presence_penalty is not None:
+                payload["presence_penalty"] = presence_penalty
+            if frequency_penalty is not None:
+                payload["frequency_penalty"] = frequency_penalty
+            if repetition_penalty is not None:
+                payload["repetition_penalty"] = repetition_penalty
+            if tools:
+                payload["tools"] = tools
+                payload["tool_choice"] = tool_choice or "auto"
+
+            t0 = time.monotonic()
+            tool_call_acc = {}
+            yielded_output = False
+            last_error = ""
+            try:
+                client = await _get_shared_client(self.timeout)
+                async with client.stream("POST", url, headers=headers, json=payload) as resp:
+                    if resp.status_code >= 400:
+                        body = await resp.aread()
+                        yield ("error", f"HTTP {resp.status_code}: {body[:300].decode('utf-8', 'replace')}")
+                        return
+                    async for raw_line in resp.aiter_lines():
+                        line = raw_line.strip()
+                        if not line or not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        try:
+                            evt = json.loads(data)
+                        except json.JSONDecodeError:
+                            continue
+                        choices = evt.get("choices") or []
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta") or {}
+                        content = delta.get("content")
+                        if content:
+                            yielded_output = True
+                            yield ("token", content)
+                        for tc in (delta.get("tool_calls") or []):
+                            idx = tc.get("index", 0)
+                            slot = tool_call_acc.setdefault(idx, {"name": "", "arguments": ""})
+                            fn = tc.get("function") or {}
+                            if fn.get("name"):
+                                slot["name"] = fn["name"]
+                            if fn.get("arguments"):
+                                slot["arguments"] += fn["arguments"]
+            except httpx.TimeoutException:
+                self.last_latency_ms = (time.monotonic() - t0) * 1000.0
+                last_error = f"timeout after {self.timeout:.1f}s"
+            except httpx.ConnectError as e:
+                last_error = f"connect error: {e}"
+            except Exception as e:
+                yield ("error", f"unexpected: {e}")
+                return
+
+            if not last_error:
+                break
+            # Primary unreachable/hung before producing anything: try the
+            # fallback endpoint once. Never retry mid-stream (partial output
+            # would be duplicated).
+            if not yielded_output and attempt + 1 < len(endpoints):
+                logger.warning(
+                    "[llm] %s from %s - failing over to %s",
+                    last_error,
+                    base_url,
+                    endpoints[attempt + 1][0],
+                )
+                continue
+            yield ("error", last_error)
             return
-        except httpx.ConnectError as e:
-            yield ("error", f"connect error: {e}")
-            return
-        except Exception as e:
-            yield ("error", f"unexpected: {e}")
+
+        if last_error:
+            yield ("error", last_error)
             return
 
         elapsed_ms = (time.monotonic() - t0) * 1000.0
@@ -237,81 +285,112 @@ class LocalLLM:
             empty_result["error"] = "LLM_BASE_URL not configured"
             return empty_result
 
-        url = self.base_url + "/chat/completions"
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        if top_p is not None:
-            payload["top_p"] = top_p
-        if presence_penalty is not None:
-            payload["presence_penalty"] = presence_penalty
-        if frequency_penalty is not None:
-            payload["frequency_penalty"] = frequency_penalty
-        if repetition_penalty is not None:
-            payload["repetition_penalty"] = repetition_penalty
-        if tools:
-            payload["tools"] = tools
-            payload["tool_choice"] = "auto"
-        if response_format:
-            payload["response_format"] = response_format
-        if disable_thinking:
-            # Qwen3 is a reasoning model: without this it emits a
-            # <think>...</think> block that (a) burns the whole max_tokens
-            # budget before any JSON/answer is produced (finish_reason=
-            # 'length' -> empty result) and (b) can leak into text output. These
-            # auxiliary requests (repair, inline answer) want a direct answer,
-            # so turn thinking OFF at the chat-template level.
-            payload["chat_template_kwargs"] = {"enable_thinking": False}
-
         t0 = time.monotonic()
         response_format_used = bool(response_format)
         http_status: Optional[int] = None
-        try:
-            client = await _get_shared_client(self.timeout)
-            resp = await client.post(url, headers=headers, json=payload)
-            http_status = resp.status_code
-            if resp.status_code >= 400 and response_format:
-                payload.pop("response_format", None)
-                response_format_used = False
+        data: Optional[dict[str, Any]] = None
+        endpoints = self._endpoints()
+
+        for attempt, (base_url, api_key, model) in enumerate(endpoints):
+            url = base_url + "/chat/completions"
+            headers = {"Content-Type": "application/json"}
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
+            payload: dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            }
+            if top_p is not None:
+                payload["top_p"] = top_p
+            if presence_penalty is not None:
+                payload["presence_penalty"] = presence_penalty
+            if frequency_penalty is not None:
+                payload["frequency_penalty"] = frequency_penalty
+            if repetition_penalty is not None:
+                payload["repetition_penalty"] = repetition_penalty
+            if tools:
+                payload["tools"] = tools
+                payload["tool_choice"] = "auto"
+            if response_format:
+                payload["response_format"] = response_format
+            if disable_thinking:
+                # Qwen3 is a reasoning model: without this it emits a
+                # <think>...</think> block that (a) burns the whole max_tokens
+                # budget before any JSON/answer is produced (finish_reason=
+                # 'length' -> empty result) and (b) can leak into text output. These
+                # auxiliary requests (repair, inline answer) want a direct answer,
+                # so turn thinking OFF at the chat-template level.
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
+
+            t0 = time.monotonic()
+            response_format_used = bool(response_format)
+            http_status = None
+            try:
+                client = await _get_shared_client(self.timeout)
                 resp = await client.post(url, headers=headers, json=payload)
                 http_status = resp.status_code
-            if resp.status_code >= 400:
-                # Surface WHY the server rejected us. httpx's
-                # raise_for_status only carries the status line; the vLLM
-                # body explains the real cause (e.g. "maximum context
-                # length is N tokens. However, you requested M"), which is
-                # exactly what we need to diagnose mid-session 400s.
-                body_preview = ""
-                try:
-                    body_preview = resp.text[:500]
-                except Exception:
-                    body_preview = "<unreadable body>"
-                logger.warning(
-                    "[chat_blocking] HTTP %s from %s body=%r",
-                    resp.status_code,
-                    url,
-                    body_preview,
-                )
-            resp.raise_for_status()
-            data = resp.json()
-        except Exception as e:
-            return {
-                "text": "",
-                "tool_call": None,
-                "latency_ms": int((time.monotonic() - t0) * 1000),
-                "error": str(e),
-                "finish_reason": None,
-                "raw_message": {},
-                "usage": None,
-                "response_format_used": response_format_used,
-                "http_status": http_status,
-            }
+                if resp.status_code >= 400 and response_format:
+                    payload.pop("response_format", None)
+                    response_format_used = False
+                    resp = await client.post(url, headers=headers, json=payload)
+                    http_status = resp.status_code
+                if resp.status_code >= 400:
+                    # Surface WHY the server rejected us. httpx's
+                    # raise_for_status only carries the status line; the vLLM
+                    # body explains the real cause (e.g. "maximum context
+                    # length is N tokens. However, you requested M"), which is
+                    # exactly what we need to diagnose mid-session 400s.
+                    body_preview = ""
+                    try:
+                        body_preview = resp.text[:500]
+                    except Exception:
+                        body_preview = "<unreadable body>"
+                    logger.warning(
+                        "[chat_blocking] HTTP %s from %s body=%r",
+                        resp.status_code,
+                        url,
+                        body_preview,
+                    )
+                resp.raise_for_status()
+                data = resp.json()
+                break
+            except (httpx.TimeoutException, httpx.ConnectError) as e:
+                if attempt + 1 < len(endpoints):
+                    logger.warning(
+                        "[chat_blocking] %s from %s - failing over to %s",
+                        e,
+                        base_url,
+                        endpoints[attempt + 1][0],
+                    )
+                    continue
+                return {
+                    "text": "",
+                    "tool_call": None,
+                    "latency_ms": int((time.monotonic() - t0) * 1000),
+                    "error": str(e),
+                    "finish_reason": None,
+                    "raw_message": {},
+                    "usage": None,
+                    "response_format_used": response_format_used,
+                    "http_status": http_status,
+                }
+            except Exception as e:
+                return {
+                    "text": "",
+                    "tool_call": None,
+                    "latency_ms": int((time.monotonic() - t0) * 1000),
+                    "error": str(e),
+                    "finish_reason": None,
+                    "raw_message": {},
+                    "usage": None,
+                    "response_format_used": response_format_used,
+                    "http_status": http_status,
+                }
+
+        if data is None:
+            return dict(empty_result, error="no LLM endpoint produced a response")
 
         elapsed_ms = (time.monotonic() - t0) * 1000.0
         self.last_latency_ms = elapsed_ms

@@ -183,6 +183,17 @@ async def end_chat_session(session_id: str, payload: EndSessionRequest | None = 
         raise HTTPException(status_code=404, detail=f"session {session_id} not found") from None
 
 
+@app.post("/api/chat/sessions/{session_id}/tick")
+async def tick_chat_session(session_id: str) -> JSONResponse:
+    """Silence watchdog. The UI polls this while waiting on the participant so
+    the assistant can nudge them (and eventually pause) after a stretch of no
+    reply. Returns an empty message until the idle threshold is crossed."""
+    try:
+        return JSONResponse(await chat_manager.tick(session_id))
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"session {session_id} not found") from None
+
+
 @app.get("/health")
 async def health() -> JSONResponse:
     return JSONResponse({

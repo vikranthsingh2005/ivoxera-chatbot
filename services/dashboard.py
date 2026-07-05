@@ -111,6 +111,16 @@ def _summarise_active(session_id: str) -> dict | None:
     }
 
 
+@router.get("/api/chats/{session_id}/transcript")
+async def api_chat_transcript(session_id: str, _user: str = Depends(_auth)) -> JSONResponse:
+    """Full persisted transcript (metadata, questions, results, history) for a
+    completed session."""
+    transcript = session_store.get_transcript(session_id)
+    if transcript is None:
+        raise HTTPException(status_code=404, detail=f"no transcript for {session_id}")
+    return JSONResponse(transcript)
+
+
 @router.get("/api/chats")
 async def api_chats(_user: str = Depends(_auth)) -> JSONResponse:
     active = []

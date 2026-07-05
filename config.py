@@ -49,6 +49,10 @@ CLOUDWATCH_NAMESPACE = os.environ.get("CLOUDWATCH_NAMESPACE", "iVoxera/Survey").
 DASHBOARD_USER = os.environ.get("DASHBOARD_USER", "").strip()
 DASHBOARD_PASSWORD = os.environ.get("DASHBOARD_PASSWORD", "").strip()
 DASHBOARD_SESSION_LIMIT = _env_int("DASHBOARD_SESSION_LIMIT", 50)
+# SQLite file where completed sessions (summary + full transcript) are
+# persisted so they survive restarts. Empty string disables persistence.
+_SESSION_DB_RAW = os.environ.get("SESSION_DB_FILE", "./data/sessions.db").strip()
+SESSION_DB_FILE = os.path.abspath(_SESSION_DB_RAW) if _SESSION_DB_RAW else ""
 LLM_UNHEALTHY_MS = _env_int("LLM_UNHEALTHY_MS", 5000)
 SLOT_STUCK_SECONDS = _env_int("SLOT_STUCK_SECONDS", 60)
 
@@ -65,6 +69,11 @@ if HF_TOKEN:
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:8000/v1")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 LLM_MODEL = os.environ.get("LLM_MODEL", "Qwen/Qwen3-14B-FP8")
+# Optional second OpenAI-compatible endpoint used automatically when the
+# primary is unreachable (connection refused / timed out before any output).
+LLM_FALLBACK_BASE_URL = os.environ.get("LLM_FALLBACK_BASE_URL", "").strip()
+LLM_FALLBACK_API_KEY = os.environ.get("LLM_FALLBACK_API_KEY", "").strip()
+LLM_FALLBACK_MODEL = os.environ.get("LLM_FALLBACK_MODEL", "").strip()
 LLM_TIMEOUT_SECONDS = _env_float("LLM_TIMEOUT_SECONDS", 12.0)
 TURN_LLM_BUDGET_SECONDS = _env_float("TURN_LLM_BUDGET_SECONDS", 16.0)
 LLM_STARTUP_WAIT_SECONDS = _env_int("LLM_STARTUP_WAIT_SECONDS", 600)
